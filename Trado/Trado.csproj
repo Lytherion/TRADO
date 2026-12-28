@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Version>2.0.0</Version>
+    <Product>TRADO</Product>
+    <Description>面向 A 股交易日的 Windows 本地任务提醒工具</Description>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>Assets/Trado.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms"/>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <EmbeddedResource Include="Schema.sql"/>
+    <Resource Include="Assets/*.ttf;Assets/Trado.ico;Assets/Trado.png"/>
+    <Content Include="Assets/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <InternalsVisibleTo Include="Trado.Tests"/>
+  </ItemGroup>
+</Project>

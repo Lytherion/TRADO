@@ -1,0 +1,63 @@
+name: Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+    branches: [main]
+    # A release note on main can start a build for an existing tag.
+    # GitHub does not apply path filters to tag pushes.
+    paths: ['RELEASE.md']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Select tagged sources
+        run: |
+          $version = ([xml](Get-Content Trado/Trado.csproj -Raw)).Project.PropertyGroup.Version
+          $tag = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $tag -cne $env:GITHUB_REF_NAME) { throw "Version and tag differ" }
+          if (Test-Path RELEASE.md) { Copy-Item RELEASE.md "$env:RUNNER_TEMP/notes.md" }
+          git checkout --detach "refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw "Tag $tag not found" }
+          if (([xml](Get-Content Trado/Trado.csproj -Raw)).Project.PropertyGroup.Version -cne $version) { throw "Tag version mismatch" }
+          "TAG=$tag" >> $env:GITHUB_ENV
+          "PACKAGE=TRADO-$version-win-x64.zip" >> $env:GITHUB_ENV
+      - name: Run automated tests
+        # Desktop requires an interactive session; ImportedSnapshot requires a private backup.
+        run: dotnet test Trado.sln -c Release --filter "FullyQualifiedName!~Behavior.Desktop&FullyQualifiedName!~Behavior.ImportedSnapshot"
+      - name: Publish standalone Windows build
+        run: dotnet publish Trado/Trado.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o release
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path release/Trado.exe,release/Assets -DestinationPath $env:PACKAGE
+          $notes = "$env:RUNNER_TEMP/notes.md"
+          $hasNotes = (Test-Path $notes) -and (Get-Content $notes -First 1) -eq "# TRADO $env:TAG"
+          gh release view $env:TAG --json tagName
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG $env:PACKAGE --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not replace the release package" }
+            if ($hasNotes) { gh release edit $env:TAG --notes-file $notes }
+          } elseif ($hasNotes) {
+            gh release create $env:TAG $env:PACKAGE --verify-tag --title "TRADO $($env:TAG.TrimStart('v'))" --notes-file $notes
+          } else {
+            gh release create $env:TAG $env:PACKAGE --verify-tag --title "TRADO $($env:TAG.TrimStart('v'))" --generate-notes
+          }
