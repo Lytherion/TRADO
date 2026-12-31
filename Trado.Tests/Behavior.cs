@@ -25,7 +25,7 @@ public sealed class Behavior : IDisposable
 
     static void VerifyHotkey(MainWindow window)
     {
-        window.MiniButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.CloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
         SendMessage(handle, 0x312, 1, 0x310003);
         window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
@@ -391,7 +391,7 @@ public sealed class Behavior : IDisposable
                     var action = Assert.Single(window.TrayActions.OfType<System.Windows.Forms.ToolStripMenuItem>(), t => t.Text == title);
                     action.PerformClick();
                 }
-                window.MinimizeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.WindowState = WindowState.Minimized;
                 Assert.Equal(WindowState.Minimized, window.WindowState); Assert.True(window.ShowInTaskbar);
                 Tray("打开 Trado"); window.UpdateLayout();
                 window.CloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -461,7 +461,7 @@ public sealed class Behavior : IDisposable
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.True(db.List(Kind.Task)[0].Done); CheckProgress(3);
                 foreach (Button tab in window.Tabs.Children) { tab.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); window.UpdateLayout(); }
-                window.MiniButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); window.UpdateLayout(); Assert.True(window.Pill.Topmost); Assert.True(window.Pill.IsVisible);
+                window.CloseButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); window.UpdateLayout(); Assert.True(window.Pill.Topmost); Assert.True(window.Pill.IsVisible);
                 Tray("打开 Trado"); window.UpdateLayout(); Assert.False(window.Pill.IsVisible); Assert.True(window.Full.IsVisible);
                 foreach (Kind k in Enum.GetValues<Kind>())
                 {
@@ -510,10 +510,29 @@ public sealed class Behavior : IDisposable
                 db.Save(new Item(Kind.Task) { Title = "已完成", Due = DateTime.Now, Done = true });
                 window.Tabs.Children[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); CheckProgress(1);
                 db.Delete(Assert.Single(db.List(Kind.Task)));
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
                 var past = DateTime.Now.AddMinutes(-3);
                 db.Save(new Item(Kind.Task) { Title = "first", Due = past });
                 db.Save(new Item(Kind.Task) { Title = "second", Due = past });
-                var task = db.List(Kind.Task)[0]; var popup = new Reminder(task, db, cal); popup.Show(); popup.Close(); Assert.True(popup.IsVisible);
+                var task = db.List(Kind.Task)[0]; var popup = new Reminder(task, db, cal);
+                var typing = new TextBox { Text = "abc", CaretIndex = 3 };
+                var other = new Window { Content = typing, Width = 240, Height = 100 };
+                other.Show();
+                other.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                other.Activate(); typing.Focus();
+                Assert.True(typing.IsKeyboardFocused);
+                popup.Show();
+                popup.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                Assert.True(typing.IsKeyboardFocused, $"other={other.IsActive}, popup={popup.IsActive}, focus={System.Windows.Input.Keyboard.FocusedElement}");
+                Assert.Equal(3, typing.CaretIndex);
+                Assert.False(popup.ShowActivated);
+                Assert.False(popup.IsActive);
+                Assert.InRange(SystemParameters.WorkArea.Right - popup.Left - popup.ActualWidth, 14, 18);
+                Assert.InRange(SystemParameters.WorkArea.Bottom - popup.Top - popup.ActualHeight, 14, 18);
+                popup.Activate(); popup.Minutes.Focus();
+                Assert.True(popup.Minutes.IsKeyboardFocused);
+                other.Close();
+                popup.Close(); Assert.True(popup.IsVisible);
                 Assert.Equal(Visibility.Collapsed,popup.Details.Visibility);
                 Assert.True(popup.Defer.IsDefault);Assert.False(popup.Finish.Focusable);
                 popup.ContentPanel.BeginAnimation(UIElement.OpacityProperty,null);
@@ -557,6 +576,24 @@ public sealed class Behavior : IDisposable
                 var expected = holiday.AddDays(1);
                 while (expected.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) expected = expected.AddDays(1);
                 Assert.Equal(expected.AddHours(9), db.List(Kind.Task).Single(x=>x.Id==active.Id).Due);
+                foreach (var row in db.List(Kind.Task)) db.Delete(row);
+                void Status(string expected)
+                {
+                    window.Refresh();
+                    Assert.Equal(expected, window.NextName.Text);
+                    Assert.Equal(expected, window.Pill.PillName.Text);
+                }
+                db.Save(new Item(Kind.Task) { Title = "明天", Due = DateTime.Today.AddDays(1) });
+                Status("今日暂无任务");
+                db.Save(new Item(Kind.Task) { Title = "今天", Due = DateTime.Today });
+                Status("今天");
+                var work = db.List(Kind.Task).Single(x => x.Title == "今天");
+                db.Save(work with { Done = true, Completed = DateTime.Now });
+                Status("✓ 今日任务已全部完成");
+                Assert.Empty(window.NextTime.Text);
+                Assert.Equal(Visibility.Collapsed, window.Pill.Badge.Visibility);
+                db.Save(work);
+                Status("今天");
                 foreach (var row in db.List(Kind.Task)) db.Delete(row);
                 var friday = DateTime.Today.AddDays(-7 - (7 + (int)DateTime.Today.DayOfWeek - 5) % 7).AddHours(10);
                 db.Save(new Item(Kind.Rule) { Title = "overnight", Created = friday, Due = friday });

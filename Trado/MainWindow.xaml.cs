@@ -136,7 +136,7 @@ public partial class MainWindow : Window
         finally { busy = false; }
     }
     void Error(Exception ex, string tail = "") { Log.Write(ex); Alert.Text = ex.Message + tail; if (!IsVisible && !closing) RestoreMain(); }
-    void Refresh()
+    internal void Refresh()
     {
         try
         {
@@ -164,8 +164,8 @@ public partial class MainWindow : Window
                 EnableEditing(entry, note);
                 Notes.Children.Add(entry);
             }
-            next = tasks.FirstOrDefault(x => !x.Done && x.Due != null);
-            NextName.Text = next?.Title ?? (today.Count > 0 && today.All(t => t.Done) ? "今日任务已完成" : "暂无待办");
+            next = tasks.FirstOrDefault(x => !x.Done && x.Due < DateTime.Today.AddDays(1));
+            NextName.Text = next?.Title ?? (today.Count == 0 ? "今日暂无任务" : "✓ 今日任务已全部完成");
             UpdateNext(DateTime.Now);
             int count = today.Count(x => x.Done);
             Count.Text = $"{count} / {today.Count}";
@@ -449,7 +449,5 @@ public partial class MainWindow : Window
     void Create(object sender, RoutedEventArgs e) => Edit(new Item(tab == 2 ? Kind.Rule : Kind.Task));
     void ToggleHistory(object sender, RoutedEventArgs e) { history = !history; Refresh(); }
     static void Fade(UIElement element) => element.BeginAnimation(OpacityProperty, new DoubleAnimation(.2, 1, TimeSpan.FromMilliseconds(245)));
-    void Mini(object sender, RoutedEventArgs e) => Collapse();
     void Quit(object sender, RoutedEventArgs e) => Collapse();
-    void Minimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 }

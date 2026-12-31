@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <Product>TRADO</Product>
     <Description>面向 A 股交易日的 Windows 本地任务提醒工具</Description>
     <TargetFramework>net10.0-windows</TargetFramework>

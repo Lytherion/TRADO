@@ -32,9 +32,20 @@ public partial class Reminder : Window
         UpdateSelection();
         Closing += (_, args) => args.Cancel = !resolved;
         SourceInitialized += (_, _) => App.Glass(this);
-        Loaded += (_, _) => { Activate(); Minutes.Focus(); Minutes.SelectAll(); ContentPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(.15, 1, TimeSpan.FromMilliseconds(210))); };
+        SizeChanged += Place;
+        Loaded += (_, _) => ContentPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(.15, 1, TimeSpan.FromMilliseconds(210)));
     }
-    void Drag(object sender, MouseButtonEventArgs e) => DragMove();
+    void Place(object sender, SizeChangedEventArgs e)
+    {
+        var work = SystemParameters.WorkArea;
+        Left = Math.Max(work.Left, work.Right - ActualWidth - 16);
+        Top = Math.Max(work.Top, work.Bottom - ActualHeight - 16);
+    }
+    void Drag(object sender, MouseButtonEventArgs e)
+    {
+        SizeChanged -= Place;
+        DragMove();
+    }
     enum Choice { Complete, Delay, NextDay }
     Choice selection;
     void UpdateSelection(bool nextDay = false)

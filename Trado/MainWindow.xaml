@@ -40,12 +40,6 @@
        </StackPanel>
       </Border>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
-       <Button Name="MiniButton" Click="Mini" ToolTip="悬浮胶囊" Width="36" Height="32" Padding="0">
-        <Rectangle Width="18" Height="9" RadiusX="4.5" RadiusY="4.5" Stroke="#687180" StrokeThickness="1.3"/>
-       </Button>
-       <Button Name="MinimizeButton" Click="Minimize" ToolTip="最小化" Width="36" Height="32" Padding="0">
-        <Path Style="{StaticResource Symbol}" Stroke="#687180" StrokeThickness="1.4" Data="M0,1 H11"/>
-       </Button>
        <Button Name="CloseButton" Click="Quit" ToolTip="收至托盘并显示悬浮胶囊" Width="36" Height="32" Padding="0">
         <Path Style="{StaticResource Symbol}" Stroke="#687180" StrokeThickness="1.4" Data="{StaticResource Cross}"/>
        </Button>
